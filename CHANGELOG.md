@@ -34,6 +34,12 @@ All notable changes to nufmt are listed here. The format follows
   in an `if` condition (`if (expect "equal" (($value) == 1) true) { ... }`). It used to strip
   them, splitting the comparison into extra positional arguments and leaving the file failing
   to parse ([#265](https://github.com/nushell/nufmt/pull/265), fixes #264).
+- A user-defined type alias in a custom command signature is kept as written — in the
+  parameters (`[rect: Rectangle]`, `[r?: Rectangle]`), the rest, the flags
+  (`[--rect: Rectangle]`) and the input/output annotation (`: Rectangle -> Rectangle`) — instead
+  of being dropped or replaced with `any`. Aliases nested inside a composite type
+  (`[rs: list<Rectangle>]`) still resolve as before, and a written `: any` on a parameter is
+  still dropped ([#252](https://github.com/nushell/nufmt/pull/252), fixes #251).
 
 ## [0.1.6] - 2026-10-21
 
