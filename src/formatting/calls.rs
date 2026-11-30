@@ -1310,7 +1310,7 @@ impl<'a> Formatter<'a> {
             + sig.optional_positional.len()
             + sig.named.iter().filter(|f| f.long != "help").count()
             + usize::from(sig.rest_positional.is_some());
-        let has_multiline = if self.should_keep_simple_signature_inline(sig) {
+        let has_multiline = if self.should_keep_simple_signature_inline(sig, &args_from_source) {
             false
         } else {
             param_count > 3
@@ -1587,9 +1587,6 @@ impl<'a> Formatter<'a> {
     /// parameters (issue #236). A span past the end of the source is clamped,
     /// so callers can slice it.
     fn signature_params_span(&self, sig_span: Span) -> Span {
-        if sig_span.end <= sig_span.start {
-            return sig_span;
-        }
         let end = sig_span.end.min(self.source.len());
         let start = sig_span.start.min(end);
         if end == start {
@@ -1658,10 +1655,33 @@ impl<'a> Formatter<'a> {
                 .max(0) as usize;
             // In signature mode a comma attaches to the word before it, so
             // a trailing comma is both the end of that side and a separator.
-            let trailing_comma = depth_before == 0 && bytes.len() > 1 && bytes.ends_with(b",");
+            // The depth is the one *after* the token: a side that closes a
+            // `record<...>` arrives as one token ending in `>,`, so the comma
+            // is at depth 0 even though the token opened at depth 1.
+            let trailing_comma = angle_depth == 0 && bytes.len() > 1 && bytes.ends_with(b",");
             if trailing_comma {
                 span.end -= 1;
             }
+            // A comma can be glued to the word after it too (`,string`, `A,string`): the side
+            // ends at the comma and the rest of the token starts the next one. A comma inside
+            // `<>` belongs to the type, so the scan tracks its own depth.
+            let split_comma = if depth_before == 0 && !trailing_comma && bytes != b"," {
+                let mut local = 0isize;
+                bytes.iter().enumerate().find_map(|(i, &b)| match b {
+                    b'<' => {
+                        local += 1;
+                        None
+                    }
+                    b'>' => {
+                        local = (local - 1).max(0);
+                        None
+                    }
+                    b',' if local == 0 => Some(i),
+                    _ => None,
+                })
+            } else {
+                None
+            };
 
             if bytes == b"->" && depth_before == 0 {
                 let side_start = start?;
@@ -1679,6 +1699,17 @@ impl<'a> Formatter<'a> {
                     sides.push(Span::new(side_start, end));
                     start = None;
                 }
+            } else if let Some(comma) = split_comma {
+                // The part before the comma is a side of its own, whether it started with an
+                // earlier token (`A ,B`) or with this one (`A,B`).
+                let side_end = if comma == 0 { end } else { span.start + comma };
+                let side_start = start.take().unwrap_or(span.start);
+                if side_end > side_start {
+                    sides.push(Span::new(side_start, side_end));
+                }
+                span.start += comma + 1;
+                start = Some(span.start);
+                end = span.end;
             } else {
                 start.get_or_insert(span.start);
                 end = span.end;
@@ -1702,7 +1733,11 @@ impl<'a> Formatter<'a> {
 
     /// Keep simple required-positional signatures inline when they fit the
     /// configured line length.
-    fn should_keep_simple_signature_inline(&self, sig: &Signature) -> bool {
+    fn should_keep_simple_signature_inline(
+        &self,
+        sig: &Signature,
+        args_from_source: &[ArgFromSource],
+    ) -> bool {
         if sig.required_positional.is_empty()
             || !sig.optional_positional.is_empty()
             || sig.rest_positional.is_some()
@@ -1716,6 +1751,17 @@ impl<'a> Formatter<'a> {
             .required_positional
             .iter()
             .any(|param| param.shape != SyntaxShape::Any || param.completion.is_some())
+        {
+            return false;
+        }
+
+        // A type alias is a shape of `any` too, so the source is the only
+        // place where a written type shows up. Without this, a parameter
+        // typed with an alias would be laid out like an untyped one.
+        if args_from_source
+            .iter()
+            .flat_map(|arg| &arg.types)
+            .any(|t| !self.source[t.name.start..t.name.end].eq_ignore_ascii_case(b"any"))
         {
             return false;
         }

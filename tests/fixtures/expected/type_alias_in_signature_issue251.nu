@@ -54,4 +54,25 @@ def record-io []: Rectangle -> record<r: int, g: int> {
     {r: 1, g: 2}
 }
 
-def spaced-comma []: int -> Rect, string -> Rectangle { 1 }
+def spaced-comma []: int -> Rectangle, string -> Rectangle { 1 }
+
+def attached-comma []: nothing -> record<a: int>, string -> Rectangle { 1 }
+
+def table-comma []: nothing -> table<a: int>, string -> Rectangle { 1 }
+
+def four-aliases [
+    a: Rectangle
+    b: Rectangle
+    c: Rectangle
+    d: Rectangle
+] {
+    $a
+}
+
+def leading-comma []: nothing -> Rectangle, string -> Rectangle { 1 }
+
+def glued-comma []: nothing -> Rectangle, string -> Rectangle { 1 }
+
+def two-level-close []: nothing -> list<record<x: int>>, string -> Rectangle { 1 }
+
+def internal-and-attached []: nothing -> record<a: int, b: int>, string -> Rectangle { 1 }
