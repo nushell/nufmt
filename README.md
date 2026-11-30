@@ -26,6 +26,7 @@
   - [Files](#files)
   - [Options](#options)
   - [Configuration](#configuration)
+  - [Pre-commit](#pre-commit)
 - [Supported Constructs](#supported-constructs)
 - [Testing](#testing)
   - [Ground Truth Tests](#ground-truth-tests)
@@ -136,6 +137,26 @@ Configuration options:
 | 0 | Success (files formatted or already formatted) |
 | 1 | Dry-run mode: at least one file would be reformatted |
 | 2 | Error: invalid configuration, CLI options, or parse error |
+
+### Pre-commit
+
+Install `nufmt` and make sure it is on `PATH`. Add this local hook to your `.pre-commit-config.yaml`.
+
+```yaml
+repos:
+  - repo: local
+    hooks:
+      - id: nufmt
+        name: Format Nushell files
+        entry: nufmt
+        language: unsupported
+        files: '\.nu$'
+        args: ["--"]
+```
+
+With pre-commit versions older than 4.4, use `language: system`.
+The hook formats `.nu` files in place. Stage the formatted files and rerun the hook if it makes changes.
+If you add formatter options to `args`, keep `--` at the end to support filenames that start with `-`.
 
 ## Supported Constructs
 
