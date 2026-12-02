@@ -488,6 +488,9 @@ impl<'a> Formatter<'a> {
         let indent_level = self.indent_level;
         let rendered = self.probe_format(|probe| {
             probe.indent_level = indent_level;
+            // Arguments format as they would outside a condition, so
+            // measure them that way.
+            probe.conditional_context_depth = 0;
             probe.write_call_head(call, head_text.as_deref());
             for arg in &source_args {
                 probe.format_call_argument(arg, &CommandType::Regular);
@@ -517,6 +520,10 @@ impl<'a> Formatter<'a> {
         self.newline();
         self.indent_level += 1;
 
+        // Wrapped arguments format as they would outside a condition, for
+        // the same reason as in the single-line argument loop.
+        let saved_conditional_depth = self.conditional_context_depth;
+        self.conditional_context_depth = 0;
         for arg in source_args {
             self.write_indent();
             match arg {
@@ -534,6 +541,7 @@ impl<'a> Formatter<'a> {
             }
             self.newline();
         }
+        self.conditional_context_depth = saved_conditional_depth;
 
         self.indent_level -= 1;
         self.write_indent();
@@ -1063,6 +1071,10 @@ impl<'a> Formatter<'a> {
             return;
         }
 
+        // External call arguments format as they would outside a condition,
+        // like regular call arguments above.
+        let saved_conditional_depth = self.conditional_context_depth;
+        self.conditional_context_depth = 0;
         for arg in args {
             self.space();
             match arg {
@@ -1084,6 +1096,7 @@ impl<'a> Formatter<'a> {
                 }
             }
         }
+        self.conditional_context_depth = saved_conditional_depth;
     }
 
     /// Write a `{...}` argument of an external call as authored, except that
