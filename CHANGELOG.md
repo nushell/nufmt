@@ -33,7 +33,7 @@ All notable changes to nufmt are listed here. The format follows
 - The formatter now keeps parentheses around a comparison that is an argument of a call nested
   in an `if` condition (`if (expect "equal" (($value) == 1) true) { ... }`). It used to strip
   them, splitting the comparison into extra positional arguments and leaving the file failing
-  to parse.
+  to parse ([#265](https://github.com/nushell/nufmt/pull/265), fixes #264).
 
 ## [0.1.6] - 2026-10-21
 
