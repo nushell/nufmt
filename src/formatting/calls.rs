@@ -125,6 +125,19 @@ impl<'a> Formatter<'a> {
             self.preserve_subexpr_parens_depth += 1;
         }
 
+        // The `if`/`try` condition may drop redundant outer parens
+        // (`if ((x) == 1)` → `if (x) == 1`), but that only holds for the
+        // condition itself. For an argument of a call nested in the
+        // condition the parens are load-bearing: stripping them from
+        // `if (expect "t" ((x) == 1) true)` splits the comparison into
+        // extra positional arguments and the file stops parsing. Format
+        // nested call arguments as they would be formatted outside a
+        // condition.
+        let saved_conditional_depth = self.conditional_context_depth;
+        if !matches!(cmd_type, CommandType::Conditional) {
+            self.conditional_context_depth = 0;
+        }
+
         // An `else if` inherits the decision made for the whole chain.
         let expand_branches = matches!(cmd_type, CommandType::Conditional)
             && inherited_branch_expansion
@@ -165,6 +178,7 @@ impl<'a> Formatter<'a> {
         if preserve_not_subexpr_parens {
             self.preserve_subexpr_parens_depth -= 1;
         }
+        self.conditional_context_depth = saved_conditional_depth;
     }
 
     /// Like [`Self::conditional_branches_need_expansion`], but remembers the
@@ -474,6 +488,9 @@ impl<'a> Formatter<'a> {
         let indent_level = self.indent_level;
         let rendered = self.probe_format(|probe| {
             probe.indent_level = indent_level;
+            // Arguments format as they would outside a condition, so
+            // measure them that way.
+            probe.conditional_context_depth = 0;
             probe.write_call_head(call, head_text.as_deref());
             for arg in &source_args {
                 probe.format_call_argument(arg, &CommandType::Regular);
@@ -503,6 +520,10 @@ impl<'a> Formatter<'a> {
         self.newline();
         self.indent_level += 1;
 
+        // Wrapped arguments format as they would outside a condition, for
+        // the same reason as in the single-line argument loop.
+        let saved_conditional_depth = self.conditional_context_depth;
+        self.conditional_context_depth = 0;
         for arg in source_args {
             self.write_indent();
             match arg {
@@ -520,6 +541,7 @@ impl<'a> Formatter<'a> {
             }
             self.newline();
         }
+        self.conditional_context_depth = saved_conditional_depth;
 
         self.indent_level -= 1;
         self.write_indent();
@@ -1049,6 +1071,10 @@ impl<'a> Formatter<'a> {
             return;
         }
 
+        // External call arguments format as they would outside a condition,
+        // like regular call arguments above.
+        let saved_conditional_depth = self.conditional_context_depth;
+        self.conditional_context_depth = 0;
         for arg in args {
             self.space();
             match arg {
@@ -1070,6 +1096,7 @@ impl<'a> Formatter<'a> {
                 }
             }
         }
+        self.conditional_context_depth = saved_conditional_depth;
     }
 
     /// Write a `{...}` argument of an external call as authored, except that
