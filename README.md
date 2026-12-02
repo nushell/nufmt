@@ -158,6 +158,10 @@ With pre-commit versions older than 4.4, use `language: system`.
 The hook formats `.nu` files in place. Stage the formatted files and rerun the hook if it makes changes.
 If you add formatter options to `args`, keep `--` at the end to support filenames that start with `-`.
 
+Pre-commit passes filenames directly to `nufmt`, bypassing the `exclude` globs in `nufmt.nuon`.
+Use the hook's `exclude` regex to skip paths relative to the repository root.
+For example, add `exclude: '^vendor/'` next to `files` to skip files under `vendor/`.
+
 ## Supported Constructs
 
 `nufmt` properly formats the following Nushell constructs:
