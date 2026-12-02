@@ -30,6 +30,10 @@ All notable changes to nufmt are listed here. The format follows
   inline on the first pass and expands it on the second. This covers unknown commands
   (`ansi -e [...]`), operators, `not`, `$in`, records, and `match`, for example
   `{ return (ls | get name | each {|it| $it} | prepend "x") }`.
+- The formatter now keeps parentheses around a comparison that is an argument of a call nested
+  in an `if` condition (`if (expect "equal" (($value) == 1) true) { ... }`). It used to strip
+  them, splitting the comparison into extra positional arguments and leaving the file failing
+  to parse.
 
 ## [0.1.6] - 2026-10-21
 

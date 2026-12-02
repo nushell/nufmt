@@ -955,4 +955,9 @@ fixture_tests!(
         ground_truth_subexpression_in_inline_block_is_idempotent,
         idempotency_subexpression_in_inline_block_is_idempotent
     ),
+    (
+        "comparison_argument_parens_kept_in_condition",
+        ground_truth_comparison_argument_parens_kept_in_condition,
+        idempotency_comparison_argument_parens_kept_in_condition
+    ),
 );

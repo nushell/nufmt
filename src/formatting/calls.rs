@@ -125,6 +125,19 @@ impl<'a> Formatter<'a> {
             self.preserve_subexpr_parens_depth += 1;
         }
 
+        // The `if`/`try` condition may drop redundant outer parens
+        // (`if ((x) == 1)` → `if (x) == 1`), but that only holds for the
+        // condition itself. For an argument of a call nested in the
+        // condition the parens are load-bearing: stripping them from
+        // `if (expect "t" ((x) == 1) true)` splits the comparison into
+        // extra positional arguments and the file stops parsing. Format
+        // nested call arguments as they would be formatted outside a
+        // condition.
+        let saved_conditional_depth = self.conditional_context_depth;
+        if !matches!(cmd_type, CommandType::Conditional) {
+            self.conditional_context_depth = 0;
+        }
+
         // An `else if` inherits the decision made for the whole chain.
         let expand_branches = matches!(cmd_type, CommandType::Conditional)
             && inherited_branch_expansion
@@ -165,6 +178,7 @@ impl<'a> Formatter<'a> {
         if preserve_not_subexpr_parens {
             self.preserve_subexpr_parens_depth -= 1;
         }
+        self.conditional_context_depth = saved_conditional_depth;
     }
 
     /// Like [`Self::conditional_branches_need_expansion`], but remembers the
