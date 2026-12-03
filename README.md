@@ -113,7 +113,6 @@ Create a `nufmt.nuon` file in your project root:
     indent: 4
     indent_char: "space"
     line_length: 80
-    margin: 1
     exclude: ["vendor/**", "target/**"]
     consistent_branches: "single_line"
 }
@@ -126,9 +125,13 @@ Configuration options:
 | `indent` | int | 4 | Visual indentation width per level (tab width when `indent_char = "tab"`) |
 | `indent_char` | string | `"space"` | Indentation character: `"space"` or `"tab"` |
 | `line_length` | int | 80 | Maximum line length (advisory) |
-| `margin` | int | 1 | Number of blank lines between top-level items |
+| `margin` | int | Automatic | Blank lines between ordinary top-level items when set |
 | `exclude` | list\<string\> | [] | Glob patterns for files to exclude |
 | `consistent_branches` | string | `"single_line"` | When one branch of an `if`/`else` or `try`/`catch` chain spans several lines, put every branch on its own lines: `"single_line"` for chains written on one line, `"always"` for every chain, `"never"` to lay out each branch independently |
+
+Leave `margin` out to preserve up to one existing blank line between ordinary items.
+Set `margin: 1` to insert one blank line even between adjacent ordinary items.
+Consecutive single-line `let` declarations at the top level stay grouped when there is no comment between them.
 
 ### Exit codes
 
