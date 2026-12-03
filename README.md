@@ -113,7 +113,6 @@ Create a `nufmt.nuon` file in your project root:
     indent: 4
     indent_char: "space"
     line_length: 80
-    margin: 1
     exclude: ["vendor/**", "target/**"]
     consistent_branches: "single_line"
 }
@@ -126,9 +125,16 @@ Configuration options:
 | `indent` | int | 4 | Visual indentation width per level (tab width when `indent_char = "tab"`) |
 | `indent_char` | string | `"space"` | Indentation character: `"space"` or `"tab"` |
 | `line_length` | int | 80 | Maximum line length (advisory) |
-| `margin` | int | 1 | Number of blank lines between top-level items |
+| `margin` | int | Automatic | Blank lines between ordinary top-level items when set. `0` and `1` also control spacing between statements inside blocks. |
 | `exclude` | list\<string\> | [] | Glob patterns for files to exclude |
 | `consistent_branches` | string | `"single_line"` | When one branch of an `if`/`else` or `try`/`catch` chain spans several lines, put every branch on its own lines: `"single_line"` for chains written on one line, `"always"` for every chain, `"never"` to lay out each branch independently |
+
+Leave `margin` out to keep up to one existing blank line between ordinary statements.
+At the top level, nufmt still adds a blank line between variable (`let` or `mut`) and constant (`const` or `export const`) declarations, or between two such declarations when either spans multiple lines.
+Set `margin: 1` to insert a blank line between ordinary statements even when they are adjacent in the source.
+
+At the top level, nufmt removes blank lines between adjacent `use` and `export use` imports.
+It also removes blank lines within groups of single-line variable declarations or single-line constant declarations when no comment separates them.
 
 ### Exit codes
 
