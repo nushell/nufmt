@@ -75,3 +75,9 @@ def glued-comma []: [nothing -> Rectangle,string -> Rectangle] { 1 }
 def two-level-close []: [nothing -> list<record<x: int>>, string -> Rectangle] { 1 }
 
 def internal-and-attached []: [nothing -> record<a: int, b: int>, string -> Rectangle] { 1 }
+
+def glued-after-record []: [nothing -> record<x: int>,string -> Rectangle] { 1 }
+
+def glued-after-nested []: [nothing -> list<record<x: int>>,string -> Rectangle] { 1 }
+
+def glued-after-table []: [nothing -> table<x: int>,string -> Rectangle] { 1 }

@@ -1476,22 +1476,14 @@ impl<'a> Formatter<'a> {
 
         // Input/output type annotations
         if !sig.input_output_types.is_empty() {
-            let has_any = sig
-                .input_output_types
-                .iter()
-                .any(|(input, output)| matches!(input, Type::Any) || matches!(output, Type::Any));
-
             self.write(": ");
-            // An alias the parser resolved to `any` survives only in the source,
-            // so a side that is `any` in the AST takes its text from there —
-            // only that side, so the rest of the annotation is still
-            // normalized (issue #251).
-            let source_pairs = has_any
-                .then(|| {
-                    self.signature_type_annotation_from_source(sig_span)
-                        .and_then(|annotation| self.signature_io_pairs_from_source(annotation))
-                })
-                .flatten();
+            // An alias survives only in the source, and a parser that resolves it
+            // leaves no trace of the name in the AST, so the annotation is read
+            // from the source and each side is written as written when it
+            // differs from the type the parser resolved (issue #251).
+            let source_pairs = self
+                .signature_type_annotation_from_source(sig_span)
+                .and_then(|annotation| self.signature_io_pairs_from_source(annotation));
 
             for (i, (input, output)) in sig.input_output_types.iter().enumerate() {
                 if i > 0 {
@@ -1521,23 +1513,32 @@ impl<'a> Formatter<'a> {
         is_flag: bool,
     ) {
         let source_type = arg_src.and_then(|a| a.types.first());
+        let source_name = source_type.map(|t| t.name);
+        let written_any = source_name
+            .is_some_and(|span| self.source[span.start..span.end].eq_ignore_ascii_case(b"any"));
 
-        if *shape == SyntaxShape::Any {
-            if let Some(span) = source_type.map(|t| t.name) {
-                if !is_flag && self.source[span.start..span.end].eq_ignore_ascii_case(b"any") {
-                    return;
-                }
-                self.write(": ");
+        // A written `any` on a positional stays dropped; a flag keeps it,
+        // because a flag without a type is a switch.
+        if written_any && !is_flag {
+            return;
+        }
+        // No annotation in the source and a shape of `any`: an untyped parameter.
+        if source_name.is_none() && !is_flag && *shape == SyntaxShape::Any {
+            return;
+        }
+
+        self.write(": ");
+        // A user-defined alias survives only in the source: the parser resolves
+        // it to the type it names, so a source that differs from the AST is an
+        // alias and is written as written (issue #251).
+        match source_name {
+            Some(span)
+                if !written_any
+                    && self.source[span.start..span.end] != *render_shape(shape).as_bytes() =>
+            {
                 self.write_bytes(&self.source[span.start..span.end]);
-            } else if is_flag {
-                self.write(": ");
-                self.write_shape(shape);
-            } else {
-                return;
             }
-        } else {
-            self.write(": ");
-            self.write_shape(shape);
+            _ => self.write_shape(shape),
         }
 
         if let Some(completion_span) = source_type.and_then(|t| t.completion) {
@@ -1553,8 +1554,12 @@ impl<'a> Formatter<'a> {
     /// differs from the normalized text, so a written `any` is still
     /// normalized (issue #251).
     fn write_io_side(&mut self, ty: &Type, source: Option<Span>) {
-        if let (Type::Any, Some(span)) = (ty, source)
+        // A written `any` is normalized the way main renders it. Anything else
+        // the source spells differently from the resolved type is an alias, and
+        // the source is the only place its name is left (issue #251).
+        if let Some(span) = source
             && !self.source[span.start..span.end].eq_ignore_ascii_case(b"any")
+            && self.source[span.start..span.end] != *ty.to_string().as_bytes()
         {
             self.write_bytes(&self.source[span.start..span.end]);
             return;
@@ -1664,9 +1669,11 @@ impl<'a> Formatter<'a> {
             }
             // A comma can be glued to the word after it too (`,string`, `A,string`): the side
             // ends at the comma and the rest of the token starts the next one. A comma inside
-            // `<>` belongs to the type, so the scan tracks its own depth.
-            let split_comma = if depth_before == 0 && !trailing_comma && bytes != b"," {
-                let mut local = 0isize;
+            // `<>` belongs to the type, so the scan tracks its own depth, starting at the depth
+            // the token arrives with: `int>,string` opens at depth 1 and its comma is still the
+            // separator (issue #251).
+            let split_comma = if !trailing_comma && bytes != b"," {
+                let mut local = depth_before as isize;
                 bytes.iter().enumerate().find_map(|(i, &b)| match b {
                     b'<' => {
                         local += 1;
