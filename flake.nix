@@ -2,7 +2,7 @@
   description = "The Nushell Formatter";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
   };
 
   outputs =
@@ -22,9 +22,6 @@
           config.allowDeprecatedx86_64Darwin = true;
         }
       );
-      # nufmt requires Rust 1.98.1 or newer, and nixos-26.05
-      # defaults to Rust 1.95.
-      rustPackagesFor = system: pkgsFor.${system}.rustPackages_1_98;
     in
     {
       devShells = forEachSystem (
@@ -40,8 +37,8 @@
 
               # Not included in the package dependencies, but used for development
               rust-analyzer
-              (rustPackagesFor system).rustfmt
-              (rustPackagesFor system).clippy
+              rustfmt
+              clippy
             ];
           };
         }
@@ -75,7 +72,7 @@
                      if default_path.exists() {
               '';
           };
-          nufmt = (rustPackagesFor system).rustPlatform.buildRustPackage {
+          nufmt = pkgs.rustPlatform.buildRustPackage {
             name = "nufmt";
             src = ./.;
             patches = [
