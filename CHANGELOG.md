@@ -34,6 +34,23 @@ All notable changes to nufmt are listed here. The format follows
   in an `if` condition (`if (expect "equal" (($value) == 1) true) { ... }`). It used to strip
   them, splitting the comparison into extra positional arguments and leaving the file failing
   to parse ([#265](https://github.com/nushell/nufmt/pull/265), fixes #264).
+- A user-defined type alias in a custom command signature is kept as written — in the
+  parameters (`[rect: Rectangle]`, `[r?: Rectangle]`), the rest, the flags
+  (`[--rect: Rectangle]`) and the input/output annotation (`: Rectangle -> Rectangle`) — instead
+  of being dropped or replaced with the type it names. A signature whose parameters are typed with
+  an alias is laid out like one with built-in types, and an alias after a `record<...>` or
+  `table<...>` side survives a comma written without a space before the next type. An alias nested
+  in a composite type (`[rs: list<Rectangle>]`) still resolves to the type it names, as it does on
+  `main`, and a written `: any` on a positional parameter is still dropped
+  ([#252](https://github.com/nushell/nufmt/pull/252), fixes #251).
+- A type name nufmt cannot resolve is kept as written instead of becoming `any`: a type imported
+  from another file (`use mytypes.nu *` with `[rect: Rectangle]`), declared by a plugin, or spelled
+  the way the parser refuses (`block`) ([#252](https://github.com/nushell/nufmt/pull/252)).
+- A built-in type is written the way the parser renders it, however the source spells it:
+  `record<a:int,b:string>`, `list< int >`, `list` and a `record` written over several lines all come
+  out normalized, and a multi-line record inside a one-line parameter list is joined onto one line.
+  A composite type with a name that cannot be resolved is an exception: it is kept as written, so the
+  name survives ([#252](https://github.com/nushell/nufmt/pull/252)).
 
 ## [0.1.6] - 2026-10-21
 
