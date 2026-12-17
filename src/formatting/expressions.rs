@@ -574,6 +574,7 @@ impl<'a> Formatter<'a> {
                 })
             }
             Expr::UnaryMinus(inner) => self.is_simple_expr(inner),
+            Expr::ValueWithUnit(val) => self.is_simple_expr(&val.expr),
             _ => false,
         }
     }
