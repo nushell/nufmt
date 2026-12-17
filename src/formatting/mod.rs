@@ -1222,4 +1222,76 @@ mod tests {
         let expected = "def foo [] {\n    let out = 1\n    out\n}\n\n\ndef bar [] {\n    let out = 1\n    out\n}";
         assert_eq!(output, expected);
     }
+
+    #[test]
+    fn value_with_unit_lists_format_inline_issue268() {
+        // Simple duration and filesize lists stay inline, keeping their separator style.
+        assert_formats_to("[1min]", "[1min]");
+        assert_formats_to("[1min 2min]", "[1min 2min]");
+        assert_formats_to("[1min, 2min]", "[1min, 2min]");
+        assert_formats_to("my_func [1min] --dry-run", "my_func [1min] --dry-run");
+        assert_formats_to("[10kb, 20kb]", "[10kb, 20kb]");
+        assert_formats_to("[10kb 20kb]", "[10kb 20kb]");
+        assert_formats_to("[-1min, -500ms, 1.5sec]", "[-1min, -500ms, 1.5sec]");
+
+        // Single-item duration lists collapse inline like other simple literals,
+        // while multi-item lists authored across lines stay multiline.
+        assert_formats_to("[\n    1min\n]", "[1min]");
+        assert_formats_to("[\n    1min\n    2min\n]", "[\n    1min\n    2min\n]");
+
+        // Complex expressions involving units still expand to multiline.
+        assert_formats_to("[(1min + 2min), 3min]", "[\n    (1min + 2min)\n    3min\n]");
+        assert_formats_to("[(do { 1min }), 2min]", "[\n    (do { 1min })\n    2min\n]");
+        assert_formats_to(
+            "[-(1min + 2min), 3min]",
+            "[\n    -(1min + 2min)\n    3min\n]",
+        );
+
+        // Records and inline blocks with unit values stay inline and idempotent.
+        assert_formats_to(
+            "{timeout: 1min, limit: 10kb}",
+            "{timeout: 1min, limit: 10kb}",
+        );
+        assert_formats_to(
+            "if $ok { my_func [1min] --dry-run }",
+            "if $ok { my_func [1min] --dry-run }",
+        );
+    }
+
+    #[test]
+    fn is_simple_expr_delegates_to_value_with_unit_inner_expr() {
+        use nu_protocol::{Spanned, Type, Unit, ast::ValueWithUnit};
+
+        let engine_state = get_engine_state();
+        let working_set = StateWorkingSet::new(&engine_state);
+        let config = Config::default();
+        let block = Block::new_with_capacity(0);
+        let formatter = Formatter::new(b"", &working_set, &config, true, &block);
+
+        let span = Span::unknown();
+        let unit = Spanned {
+            item: Unit::Nanosecond,
+            span,
+        };
+
+        let simple = Expression::new_unknown(
+            Expr::ValueWithUnit(Box::new(ValueWithUnit {
+                expr: Expression::new_unknown(Expr::Int(1), span, Type::Int),
+                unit,
+            })),
+            span,
+            Type::Duration,
+        );
+        assert!(formatter.is_simple_expr(&simple));
+
+        let complex = Expression::new_unknown(
+            Expr::ValueWithUnit(Box::new(ValueWithUnit {
+                expr: Expression::new_unknown(Expr::List(Vec::new()), span, Type::Any),
+                unit,
+            })),
+            span,
+            Type::Duration,
+        );
+        assert!(!formatter.is_simple_expr(&complex));
+    }
 }

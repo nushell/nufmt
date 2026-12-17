@@ -960,4 +960,9 @@ fixture_tests!(
         ground_truth_comparison_argument_parens_kept_in_condition,
         idempotency_comparison_argument_parens_kept_in_condition
     ),
+    (
+        "value_with_unit_lists_inline_issue268",
+        ground_truth_value_with_unit_lists_inline_issue268,
+        idempotency_value_with_unit_lists_inline_issue268
+    ),
 );
