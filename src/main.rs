@@ -460,17 +460,27 @@ fn make_relative(path: &Path) -> String {
         .to_string()
 }
 
-/// Search for `filename` in current or any parent directories
+/// Keep the existing ancestor search for the plain config. Only look inside
+/// `.config` in the current project, never in the user's home directory.
 fn find_in_parent_dirs(filename: &str) -> Option<PathBuf> {
-    let start_dir = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    let start = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    let project = start
+        .ancestors()
+        .find(|dir| dir.join(".git").exists())
+        .unwrap_or(&start);
 
-    let mut current = Some(start_dir.as_path());
-    while let Some(dir) = current {
+    let home = std::env::home_dir().and_then(|home| home.canonicalize().ok());
+    for dir in start.ancestors() {
         let candidate = dir.join(filename);
         if candidate.exists() {
             return Some(candidate);
         }
-        current = dir.parent();
+        if dir.starts_with(project) {
+            let candidate = dir.join(".config").join(filename);
+            if candidate.is_file() && dir.canonicalize().ok() != home {
+                return Some(candidate);
+            }
+        }
     }
     None
 }

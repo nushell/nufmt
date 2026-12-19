@@ -8,6 +8,9 @@ All notable changes to nufmt are listed here. The format follows
 
 ### Added
 
+- Also look for `.config/nufmt.nuon` up to the nearest Git root. A plain
+  `nufmt.nuon` in the same directory takes precedence
+  ([#270](https://github.com/nushell/nufmt/pull/270), closes #219).
 - Formatting for unary minus expressions such as `-$x` and `-(expr)`
   ([#257](https://github.com/nushell/nufmt/pull/257)).
 
