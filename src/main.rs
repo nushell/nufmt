@@ -469,6 +469,7 @@ fn find_in_parent_dirs(filename: &str) -> Option<PathBuf> {
         .find(|dir| dir.join(".git").exists())
         .unwrap_or(&start);
 
+    let home = std::env::home_dir().and_then(|home| home.canonicalize().ok());
     for dir in start.ancestors() {
         let candidate = dir.join(filename);
         if candidate.exists() {
@@ -476,18 +477,12 @@ fn find_in_parent_dirs(filename: &str) -> Option<PathBuf> {
         }
         if dir.starts_with(project) {
             let candidate = dir.join(".config").join(filename);
-            if candidate.is_file() && !is_home_dir(dir) {
+            if candidate.is_file() && dir.canonicalize().ok() != home {
                 return Some(candidate);
             }
         }
     }
     None
-}
-
-fn is_home_dir(dir: &Path) -> bool {
-    std::env::home_dir().is_some_and(|home| {
-        dir == home || matches!((dir.canonicalize(), home.canonicalize()), (Ok(a), Ok(b)) if a == b)
-    })
 }
 
 #[cfg(test)]

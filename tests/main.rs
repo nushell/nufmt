@@ -101,6 +101,11 @@ fn project_config_discovery() {
     assert_eq!(run(&nested, &["--config", "../explicit.nuon"]), Some(0));
     fs::write(root.join("nufmt.nuon"), "{}").unwrap();
     assert_eq!(run(&nested, &[]), Some(0));
+
+    fs::remove_file(root.join("nufmt.nuon")).unwrap();
+    fs::remove_file(root.join(".config/nufmt.nuon")).unwrap();
+    fs::write(dir.path().join("nufmt.nuon"), "{unknown: 1}").unwrap();
+    assert_eq!(run(&nested, &[]), Some(2));
 }
 
 #[test]

@@ -112,7 +112,7 @@ Unless you pass `--config`, nufmt searches from the working directory upwards.
 In each directory, `nufmt.nuon` takes precedence over `.config/nufmt.nuon`.
 The `.config` lookup stops at the nearest Git root (the working directory
 outside a Git repository) and skips your home directory. The search for a
-plain `nufmt.nuon` continues as before.
+plain `nufmt.nuon` continues up to the filesystem root.
 
 Example configuration:
 
