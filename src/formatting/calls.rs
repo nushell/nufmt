@@ -1483,7 +1483,8 @@ impl<'a> Formatter<'a> {
             // differs from the type the parser resolved (issue #251).
             let source_pairs = self
                 .signature_type_annotation_from_source(sig_span)
-                .and_then(|annotation| self.signature_io_pairs_from_source(annotation));
+                .and_then(|annotation| self.signature_io_pairs_from_source(annotation))
+                .filter(|pairs| pairs.len() == sig.input_output_types.len());
 
             for (i, (input, output)) in sig.input_output_types.iter().enumerate() {
                 if i > 0 {

@@ -115,3 +115,11 @@ type Hidden = record<x: int>
 def before-hide [h: Hidden] { $h }
 
 hide Hidden
+
+type A = record<a: int>
+type B = record<b: int>
+type C = record<c: int>
+
+def pairs-without-commas []: [int -> A string -> B nothing -> C] { 1 }
+
+def pairs-without-commas-more []: [int -> A, string -> B nothing -> C float -> A] { 1 }

@@ -46,11 +46,9 @@ All notable changes to nufmt are listed here. The format follows
 - A type name nufmt cannot resolve is kept as written instead of becoming `any`: a type imported
   from another file (`use mytypes.nu *` with `[rect: Rectangle]`), declared by a plugin, or spelled
   the way the parser refuses (`block`) ([#252](https://github.com/nushell/nufmt/pull/252)).
-- A built-in type is written the way the parser renders it, however the source spells it:
-  `record<a:int,b:string>`, `list< int >`, `list` and a `record` written over several lines all come
-  out normalized, and a multi-line record inside a one-line parameter list is joined onto one line.
-  A composite type with a name that cannot be resolved is an exception: it is kept as written, so the
-  name survives ([#252](https://github.com/nushell/nufmt/pull/252)).
+- A composite type with a name that cannot be resolved is kept as written, so
+  `record<a: int, b: Nope>` keeps `Nope` instead of turning it into `any`
+  ([#252](https://github.com/nushell/nufmt/pull/252)).
 
 ## [0.1.6] - 2026-10-21
 
