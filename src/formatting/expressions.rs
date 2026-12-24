@@ -63,7 +63,7 @@ impl<'a> Formatter<'a> {
             }
 
             Expr::Signature(sig) => {
-                if self.has_comments_in_span(expr.span.start, expr.span.end) {
+                if self.keeps_signature_source(expr.span) {
                     self.write_expr_span(expr);
                     self.last_pos = expr.span.end;
                 } else {

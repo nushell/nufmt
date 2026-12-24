@@ -3,6 +3,7 @@
 //! Handles `def`, `let`/`mut`/`const`, `extern`, conditional, and regular
 //! command calls, including signature rendering and custom completions.
 
+use super::repair::{is_collection_error, is_syntax_error};
 use super::scan::parens_enclose;
 use super::{BranchExpansionKey, CommandType, Formatter};
 use crate::config::ConsistentBranches;
@@ -935,7 +936,7 @@ impl<'a> Formatter<'a> {
         match &positional.expr {
             Expr::String(_) => self.format_expression(positional),
             Expr::Signature(sig) => {
-                if self.has_comments_in_span(positional.span.start, positional.span.end) {
+                if self.keeps_signature_source(positional.span) {
                     self.write_expr_span(positional);
                 } else {
                     self.format_signature(sig, positional.span);
@@ -1296,6 +1297,23 @@ impl<'a> Formatter<'a> {
     // ─────────────────────────────────────────────────────────────────────────
     // Signature formatting
     // ─────────────────────────────────────────────────────────────────────────
+
+    /// Return `true` when the signature spanning `span` must be written as it
+    /// is in the source.
+    ///
+    /// Comments would be lost when rendering it. After a syntax error, such as
+    /// the missing space in `def f [a: int]{ $a }`, the parser may take the
+    /// body for a part of the signature and drop it (issue #271).
+    pub(super) fn keeps_signature_source(&self, span: Span) -> bool {
+        self.has_comments_in_span(span.start, span.end)
+            || self.working_set.parse_errors.iter().any(|error| {
+                let error_span = error.span();
+                is_syntax_error(error)
+                    && !is_collection_error(error)
+                    && span.start <= error_span.start
+                    && error_span.end <= span.end
+            })
+    }
 
     /// Format a parameter signature (`[x: int, --flag(-f)]`).
     ///
