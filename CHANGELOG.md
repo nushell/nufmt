@@ -34,6 +34,9 @@ All notable changes to nufmt are listed here. The format follows
   in an `if` condition (`if (expect "equal" (($value) == 1) true) { ... }`). It used to strip
   them, splitting the comparison into extra positional arguments and leaving the file failing
   to parse ([#265](https://github.com/nushell/nufmt/pull/265), fixes #264).
+- A `def` signature with a syntax error inside it is kept as written. A missing space before the
+  body (`def f [a:int]{ $a }`) used to drop the body and the parameter types, or add a stray `]`
+  ([#272](https://github.com/nushell/nufmt/pull/272)).
 
 ## [0.1.6] - 2026-10-21
 

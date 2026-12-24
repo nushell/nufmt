@@ -221,6 +221,11 @@ fixture_tests!(
         idempotency_invalid_default_flag_issue228
     ),
     (
+        "missing_space_before_def_body_issue271",
+        ground_truth_missing_space_before_def_body_issue271,
+        idempotency_missing_space_before_def_body_issue271
+    ),
+    (
         "signature_default_association",
         ground_truth_signature_default_association,
         idempotency_signature_default_association
