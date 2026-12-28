@@ -960,4 +960,9 @@ fixture_tests!(
         ground_truth_comparison_argument_parens_kept_in_condition,
         idempotency_comparison_argument_parens_kept_in_condition
     ),
+    (
+        "declaration_spacing_follows_formatted_layout",
+        ground_truth_declaration_spacing_follows_formatted_layout,
+        idempotency_declaration_spacing_follows_formatted_layout
+    ),
 );

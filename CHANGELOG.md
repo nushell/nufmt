@@ -34,6 +34,11 @@ All notable changes to nufmt are listed here. The format follows
   in an `if` condition (`if (expect "equal" (($value) == 1) true) { ... }`). It used to strip
   them, splitting the comparison into extra positional arguments and leaving the file failing
   to parse ([#265](https://github.com/nushell/nufmt/pull/265), fixes #264).
+- A `let`, `mut`, or `const` declaration that nufmt expands or collapses gets its final blank
+  lines on the first pass. The spacing between declarations now follows the formatted layout.
+  Before, a declaration written on one line that expanded, such as `const b = { k: [x y] }`,
+  or one written across lines that collapsed, such as `let b = [\n]`, changed again on the
+  second pass ([#254](https://github.com/nushell/nufmt/pull/254)).
 
 ## [0.1.6] - 2026-10-21
 
