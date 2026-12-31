@@ -29,7 +29,7 @@
 
             meta = {
               inherit (cargoPackage) description;
-              homepage = cargoPackage.homepage;
+              homepage = cargoPackage.repository;
               license = lib.getLicenseFromSpdxId cargoPackage.license;
               mainProgram = cargoPackage.name;
             };
