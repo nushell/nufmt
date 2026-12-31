@@ -1,7 +1,7 @@
-mod ground_truth;
-use ground_truth::get_test_binary;
 use std::{fs, io::Write, path::PathBuf, process::Command};
 use tempfile::tempdir;
+
+const NUFMT: &str = env!("CARGO_BIN_EXE_nufmt");
 
 const INVALID: &str = "# beginning of script comment
 let   one   =   1
@@ -22,7 +22,7 @@ fn filter_parser_diagnostics(stderr: &str) -> String {
 
 /// Run `nufmt --stdin` with optional environment overrides.
 fn run_stdin_with_env(input: &str, env: &[(&str, &str)]) -> std::process::Output {
-    let mut command = Command::new(get_test_binary());
+    let mut command = Command::new(NUFMT);
     command
         .arg("--stdin")
         .stdin(std::process::Stdio::piped())
@@ -73,7 +73,7 @@ fn failure_with_invalid_config() {
     let config_file = dir.path().join("nufmt.nuon");
     fs::write(&config_file, r#"{unknown: 1}"#).unwrap();
 
-    let output = Command::new(get_test_binary())
+    let output = Command::new(NUFMT)
         .arg("--config")
         .arg(config_file.to_str().unwrap())
         .arg(dir.path().to_str().unwrap())
@@ -87,7 +87,7 @@ fn failure_with_invalid_config() {
 
 #[test]
 fn failure_with_invalid_config_file() {
-    let output = Command::new(get_test_binary())
+    let output = Command::new(NUFMT)
         .arg("--config")
         .arg("path/that/does/not/exist/nufmt.nuon")
         .output()
@@ -100,7 +100,7 @@ fn failure_with_invalid_config_file() {
 
 #[test]
 fn failure_with_invalid_file_to_format() {
-    let output = Command::new(get_test_binary())
+    let output = Command::new(NUFMT)
         .arg("path/that/does/not/exist/a.nu")
         .output()
         .unwrap();
@@ -114,7 +114,7 @@ fn failure_with_invalid_file_to_format() {
 fn warning_when_no_files_are_detected() {
     let dir = tempdir().unwrap();
 
-    let output = Command::new(get_test_binary())
+    let output = Command::new(NUFMT)
         .arg("--dry-run")
         .arg(dir.path().to_str().unwrap())
         .output()
@@ -133,7 +133,7 @@ fn warning_is_displayed_when_no_files_are_detected_with_excluded_files() {
     fs::write(&config_file, r#"{exclude: ["a*"]}"#).unwrap();
     fs::write(&file_a, INVALID).unwrap();
 
-    let output = Command::new(get_test_binary())
+    let output = Command::new(NUFMT)
         .arg("--config")
         .arg(config_file.to_str().unwrap())
         .arg("--dry-run")
@@ -156,7 +156,7 @@ fn files_are_reformatted() {
     fs::write(&file_a, INVALID).unwrap();
     fs::write(&file_b, INVALID).unwrap();
 
-    let output = Command::new(get_test_binary())
+    let output = Command::new(NUFMT)
         .arg("--config")
         .arg(config_file.to_str().unwrap())
         .arg(dir.path().to_str().unwrap())
@@ -180,7 +180,7 @@ fn files_are_checked() {
     fs::write(&file_a, INVALID).unwrap();
     fs::write(&file_b, INVALID).unwrap();
 
-    let output = Command::new(get_test_binary())
+    let output = Command::new(NUFMT)
         .arg("--config")
         .arg(config_file.to_str().unwrap())
         .arg("--dry-run")
@@ -201,7 +201,7 @@ fn format_let_statement() {
     let file = dir.path().join("test.nu");
     fs::write(&file, "let   x   =   1").unwrap();
 
-    let output = Command::new(get_test_binary())
+    let output = Command::new(NUFMT)
         .arg(file.to_str().unwrap())
         .output()
         .unwrap();
@@ -217,7 +217,7 @@ fn format_def_statement() {
     let file = dir.path().join("test.nu");
     fs::write(&file, "def foo [x: int] { $x + 1 }").unwrap();
 
-    let output = Command::new(get_test_binary())
+    let output = Command::new(NUFMT)
         .arg(file.to_str().unwrap())
         .output()
         .unwrap();
@@ -234,7 +234,7 @@ fn format_if_else() {
     let file = dir.path().join("test.nu");
     fs::write(&file, "if true { echo yes } else { echo no }").unwrap();
 
-    let output = Command::new(get_test_binary())
+    let output = Command::new(NUFMT)
         .arg(file.to_str().unwrap())
         .output()
         .unwrap();
@@ -251,7 +251,7 @@ fn format_pipeline() {
     let file = dir.path().join("test.nu");
     fs::write(&file, "ls|get name").unwrap();
 
-    let output = Command::new(get_test_binary())
+    let output = Command::new(NUFMT)
         .arg(file.to_str().unwrap())
         .output()
         .unwrap();
@@ -267,7 +267,7 @@ fn format_preserves_comments() {
     let file = dir.path().join("test.nu");
     fs::write(&file, "# comment\nlet x = 1").unwrap();
 
-    let output = Command::new(get_test_binary())
+    let output = Command::new(NUFMT)
         .arg(file.to_str().unwrap())
         .output()
         .unwrap();
@@ -285,14 +285,14 @@ fn format_is_idempotent() {
     fs::write(&file, "let x = 1\nlet y = 2").unwrap();
 
     // First format
-    Command::new(get_test_binary())
+    Command::new(NUFMT)
         .arg(file.to_str().unwrap())
         .output()
         .unwrap();
     let first = fs::read_to_string(&file).unwrap();
 
     // Second format
-    Command::new(get_test_binary())
+    Command::new(NUFMT)
         .arg(file.to_str().unwrap())
         .output()
         .unwrap();
@@ -307,7 +307,7 @@ fn format_for_loop() {
     let file = dir.path().join("test.nu");
     fs::write(&file, "for x in [1, 2, 3] { print $x }").unwrap();
 
-    let output = Command::new(get_test_binary())
+    let output = Command::new(NUFMT)
         .arg(file.to_str().unwrap())
         .output()
         .unwrap();
@@ -324,7 +324,7 @@ fn format_closure() {
     let file = dir.path().join("test.nu");
     fs::write(&file, "{|x| $x * 2 }").unwrap();
 
-    let output = Command::new(get_test_binary())
+    let output = Command::new(NUFMT)
         .arg(file.to_str().unwrap())
         .output()
         .unwrap();
@@ -339,7 +339,7 @@ fn format_fixtures_basic() {
     // Test that the basic fixture can be formatted without errors
     let fixture_path = PathBuf::from("tests/fixtures/basic.nu");
     if fixture_path.exists() {
-        let output = Command::new(get_test_binary())
+        let output = Command::new(NUFMT)
             .arg("--dry-run")
             .arg(fixture_path.to_str().unwrap())
             .output()
@@ -383,7 +383,7 @@ fn margin_two_keeps_adjacent_use_statements_tight_issue126() {
     .unwrap();
     fs::write(&file, "use a.nu\nuse b.nu\n").unwrap();
 
-    let output = Command::new(get_test_binary())
+    let output = Command::new(NUFMT)
         .arg("--config")
         .arg(config_file.to_str().unwrap())
         .arg(file.to_str().unwrap())
@@ -410,7 +410,7 @@ fn margin_one_preserves_vertical_spacing_groups_issue127() {
     .unwrap();
     fs::write(&file, "use a.nu\n\ndef foo[] {1}\n\n\ndef boo[] {2}\n").unwrap();
 
-    let output = Command::new(get_test_binary())
+    let output = Command::new(NUFMT)
         .arg("--config")
         .arg(config_file.to_str().unwrap())
         .arg(file.to_str().unwrap())
@@ -461,7 +461,7 @@ fn margin_one_enforces_one_blank_line_and_margin_zero_is_supported_issue169() {
     fs::write(&margin_one_file, "echo one\necho two\n").unwrap();
     fs::write(&margin_zero_file, "echo one\necho two\n").unwrap();
 
-    let margin_one_output = Command::new(get_test_binary())
+    let margin_one_output = Command::new(NUFMT)
         .arg("--config")
         .arg(config_margin_one.to_str().unwrap())
         .arg(margin_one_file.to_str().unwrap())
@@ -472,7 +472,7 @@ fn margin_one_enforces_one_blank_line_and_margin_zero_is_supported_issue169() {
     let margin_one_content = fs::read_to_string(&margin_one_file).unwrap();
     assert_eq!(margin_one_content, "echo one\n\necho two\n");
 
-    let margin_zero_output = Command::new(get_test_binary())
+    let margin_zero_output = Command::new(NUFMT)
         .arg("--config")
         .arg(config_margin_zero.to_str().unwrap())
         .arg(margin_zero_file.to_str().unwrap())
@@ -538,7 +538,7 @@ fn unary_minus_with_malformed_operand_preserves_source() {
 
 #[test]
 fn no_args_prints_help_instead_of_formatting_current_directory_issue182() {
-    let output = Command::new(get_test_binary()).output().unwrap();
+    let output = Command::new(NUFMT).output().unwrap();
     let stdout = String::from_utf8_lossy(&output.stdout);
 
     assert_eq!(output.status.code(), Some(0));
@@ -560,7 +560,7 @@ fn all_formats_only_current_directory_nu_files_issue182() {
     fs::write(&root_nu, INVALID).unwrap();
     fs::write(&nested_nu, INVALID).unwrap();
 
-    let output = Command::new(get_test_binary())
+    let output = Command::new(NUFMT)
         .current_dir(dir.path())
         .arg("--all")
         .output()
@@ -583,7 +583,7 @@ fn all_recurse_formats_current_directory_tree_nu_files_issue182() {
     fs::write(&root_nu, INVALID).unwrap();
     fs::write(&nested_nu, INVALID).unwrap();
 
-    let output = Command::new(get_test_binary())
+    let output = Command::new(NUFMT)
         .current_dir(dir.path())
         .arg("--all-recurse")
         .output()
@@ -596,10 +596,7 @@ fn all_recurse_formats_current_directory_tree_nu_files_issue182() {
 
 #[test]
 fn help_includes_all_and_all_recurse_flags_issue182() {
-    let output = Command::new(get_test_binary())
-        .arg("--help")
-        .output()
-        .unwrap();
+    let output = Command::new(NUFMT).arg("--help").output().unwrap();
     let stdout = String::from_utf8_lossy(&output.stdout);
 
     assert_eq!(output.status.code(), Some(0));
@@ -642,7 +639,7 @@ fn stdin_output_matches_file_mode_and_is_stable() {
         let dir = tempdir().unwrap();
         let file = dir.path().join("input.nu");
         fs::write(&file, input).unwrap();
-        let status = Command::new(get_test_binary())
+        let status = Command::new(NUFMT)
             .arg(&file)
             .output()
             .expect("Failed to run nufmt");

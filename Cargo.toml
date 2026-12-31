@@ -21,6 +21,16 @@ name = "nu_formatter"
 name = "nufmt"
 required-features = ["bin"]
 
+# Integration tests run the nufmt binary through `CARGO_BIN_EXE_nufmt`. Cargo doesn't
+# build it without the `bin` feature, so the tests would fail to start it.
+[[test]]
+name = "ground_truth"
+required-features = ["bin"]
+
+[[test]]
+name = "main"
+required-features = ["bin"]
+
 [[bench]]
 harness = false
 name = "file-format-bench"
