@@ -21,8 +21,8 @@ name = "nu_formatter"
 name = "nufmt"
 required-features = ["bin"]
 
-# Integration tests that run the nufmt binary via `CARGO_BIN_EXE_nufmt` need the
-# `bin` feature, otherwise the variable is undefined and compilation fails.
+# Integration tests run the nufmt binary through `CARGO_BIN_EXE_nufmt`. Cargo doesn't
+# build it without the `bin` feature, so the tests would fail to start it.
 [[test]]
 name = "ground_truth"
 required-features = ["bin"]
