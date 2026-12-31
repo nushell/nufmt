@@ -21,6 +21,16 @@ name = "nu_formatter"
 name = "nufmt"
 required-features = ["bin"]
 
+# Integration tests that run the nufmt binary via `CARGO_BIN_EXE_nufmt` need the
+# `bin` feature, otherwise the variable is undefined and compilation fails.
+[[test]]
+name = "ground_truth"
+required-features = ["bin"]
+
+[[test]]
+name = "main"
+required-features = ["bin"]
+
 [[bench]]
 harness = false
 name = "file-format-bench"

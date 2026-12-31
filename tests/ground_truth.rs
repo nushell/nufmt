@@ -7,32 +7,10 @@ use std::fs;
 use std::path::PathBuf;
 use std::process::Command;
 
-/// Get the path to the test binary
-pub fn get_test_binary() -> PathBuf {
-    let exe_name = if cfg!(windows) { "nufmt.exe" } else { "nufmt" };
-
-    // Try CARGO_TARGET_DIR first
-    if let Ok(target_dir) = std::env::var("CARGO_TARGET_DIR") {
-        let path = PathBuf::from(target_dir).join("debug").join(exe_name);
-        if path.exists() {
-            return path.canonicalize().unwrap_or(path);
-        }
-    }
-
-    // Try default target directory
-    let default_path = PathBuf::from("target").join("debug").join(exe_name);
-    if default_path.exists() {
-        default_path.canonicalize().unwrap_or(default_path)
-    } else {
-        panic!(
-            "Test binary not found. Please build the project first to create {:?}",
-            default_path
-        );
-    }
-}
+const NUFMT: &str = env!("CARGO_BIN_EXE_nufmt");
 
 /// Helper to run the formatter on input and compare with expected output
-fn run_ground_truth_test(test_binary: &PathBuf, name: &str) {
+fn run_ground_truth_test(name: &str) {
     let input_path = PathBuf::from(format!("tests/fixtures/input/{}.nu", name));
     let expected_path = PathBuf::from(format!("tests/fixtures/expected/{}.nu", name));
     let config_path = PathBuf::from(format!("tests/fixtures/config/{}.nuon", name));
@@ -54,7 +32,7 @@ fn run_ground_truth_test(test_binary: &PathBuf, name: &str) {
     let input = fs::read_to_string(&input_path).expect("Failed to read input file");
 
     // Run formatter via stdin
-    let formatted = match format_via_stdin(test_binary, &input, config) {
+    let formatted = match format_via_stdin(&input, config) {
         Ok(output) => output,
         Err(err) => panic!("Formatter failed for {}: {}", name, err),
     };
@@ -94,7 +72,7 @@ fn run_ground_truth_test(test_binary: &PathBuf, name: &str) {
 }
 
 /// Test that formatting is idempotent (formatting twice gives same result)
-fn run_idempotency_test(test_binary: &PathBuf, name: &str) {
+fn run_idempotency_test(name: &str) {
     let input_path = PathBuf::from(format!("tests/fixtures/input/{}.nu", name));
     let config_path = PathBuf::from(format!("tests/fixtures/config/{}.nuon", name));
     let config = config_path.exists().then_some(config_path.as_path());
@@ -106,14 +84,14 @@ fn run_idempotency_test(test_binary: &PathBuf, name: &str) {
     let input = fs::read_to_string(&input_path).expect("Failed to read input file");
 
     // First format
-    let first_output = format_via_stdin(test_binary, &input, config);
+    let first_output = format_via_stdin(&input, config);
     if first_output.is_err() {
         return; // Skip if formatting fails
     }
     let first = first_output.unwrap();
 
     // Second format
-    let second_output = format_via_stdin(test_binary, &first, config);
+    let second_output = format_via_stdin(&first, config);
     if second_output.is_err() {
         panic!("Second format failed for {}, but first succeeded", name);
     }
@@ -129,12 +107,8 @@ fn run_idempotency_test(test_binary: &PathBuf, name: &str) {
     }
 }
 
-fn format_via_stdin(
-    test_binary: &PathBuf,
-    input: &str,
-    config: Option<&std::path::Path>,
-) -> Result<String, String> {
-    let mut command = Command::new(test_binary);
+fn format_via_stdin(input: &str, config: Option<&std::path::Path>) -> Result<String, String> {
+    let mut command = Command::new(NUFMT);
     command.arg("--stdin");
 
     if let Some(config_path) = config {
@@ -175,14 +149,12 @@ macro_rules! fixture_tests {
         $(
             #[test]
             fn $ground_truth_test() {
-                let test_binary = get_test_binary();
-                run_ground_truth_test(&test_binary, $fixture);
+                run_ground_truth_test($fixture);
             }
 
             #[test]
             fn $idempotency_test() {
-                let test_binary = get_test_binary();
-                run_idempotency_test(&test_binary, $fixture);
+                run_idempotency_test($fixture);
             }
         )+
     };
