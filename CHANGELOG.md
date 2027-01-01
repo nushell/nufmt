@@ -57,7 +57,7 @@ All notable changes to nufmt are listed here. The format follows
   type imported from another file. In input/output types it also turned `path` and `directory`
   into `string`, and removed the quotes from `record<"a b": int>`. An incomplete annotation,
   such as `[x] -> any`, now stays as written
-  (fixes [#251](https://github.com/nushell/nufmt/issues/251)).
+  ([#276](https://github.com/nushell/nufmt/pull/276), fixes #251).
 
 ## [0.1.6] - 2026-10-21
 
