@@ -1,6 +1,6 @@
 [package]
 name = "nufmt"
-version = "0.1.6"
+version = "0.1.7"
 edition = "2024"
 rust-version = "1.98.1"
 description = "An AST-based formatter for Nushell scripts, built on Nushell's own parser"
