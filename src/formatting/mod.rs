@@ -714,6 +714,32 @@ mod tests {
         assert!(output.contains("\"{ name: Alice }\""));
     }
 
+    #[test]
+    fn malformed_signature_types_are_kept_as_written_issue251() {
+        for signature in [
+            "[] -> any",
+            "[x] -> any -> table<>",
+            "[]: int - > any",
+            "[]: [int ; -> int]",
+            "[]: nothing -> [int]",
+            "[x: list<int, string>, y: Foo<int>, z: list<int]",
+            "[x: record<a: int;>, y: list<int;>]",
+        ] {
+            let input = format!("def f {signature} {{ }}");
+            assert_eq!(format(&input), input);
+        }
+    }
+
+    #[test]
+    fn deeply_nested_signature_types_format_quickly_issue251() {
+        let depth = 40;
+        let nested = format!("{}Point{}", "list<".repeat(depth), ">".repeat(depth));
+        let input = format!("def f [x: {nested}]: {nested} -> nothing {{ }}");
+        let started = std::time::Instant::now();
+        assert_eq!(format(&input), input);
+        assert!(started.elapsed() < std::time::Duration::from_secs(5));
+    }
+
     /// Input that fails to parse, so the missing-record-comma repair runs.
     const PARSE_ERROR: &str = "\nlet broken = {a: 1 b";
 

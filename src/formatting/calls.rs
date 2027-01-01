@@ -1310,7 +1310,7 @@ impl<'a> Formatter<'a> {
             + sig.optional_positional.len()
             + sig.named.iter().filter(|f| f.long != "help").count()
             + usize::from(sig.rest_positional.is_some());
-        let has_multiline = if self.should_keep_simple_signature_inline(sig) {
+        let has_multiline = if self.should_keep_simple_signature_inline(sig, &args_from_source) {
             false
         } else {
             param_count > 3
@@ -1349,20 +1349,7 @@ impl<'a> Formatter<'a> {
                 }
             });
 
-            if param.shape != SyntaxShape::Any {
-                self.write(": ");
-                self.write_shape(&param.shape);
-
-                if let Some(completion_span) = arg_src
-                    .and_then(|a| a.types.first())
-                    .and_then(|t| t.completion)
-                {
-                    self.write("@");
-                    self.write_bytes(&self.source[completion_span.start..completion_span.end]);
-                } else {
-                    self.write_custom_completion(&param.completion);
-                }
-            }
+            self.write_param_type(&param.shape, &param.completion, arg_src, false);
             // Rare: parser may still leave a default only in source.
             if let Some(default_span) = arg_src.and_then(|a| a.default_values.first()) {
                 self.write(" = ");
@@ -1390,20 +1377,7 @@ impl<'a> Formatter<'a> {
             if param.default_value.is_none() && source_default.is_none() {
                 self.write("?");
             }
-            if param.shape != SyntaxShape::Any {
-                self.write(": ");
-                self.write_shape(&param.shape);
-
-                if let Some(completion_span) = arg_src
-                    .and_then(|a| a.types.first())
-                    .and_then(|t| t.completion)
-                {
-                    self.write("@");
-                    self.write_bytes(&self.source[completion_span.start..completion_span.end]);
-                } else {
-                    self.write_custom_completion(&param.completion);
-                }
-            }
+            self.write_param_type(&param.shape, &param.completion, arg_src, false);
             if let Some(span) = source_default {
                 self.write(" = ");
                 self.write_bytes(&self.source[span.start..span.end]);
@@ -1456,18 +1430,7 @@ impl<'a> Formatter<'a> {
             });
 
             if let Some(shape) = &flag.arg {
-                self.write(": ");
-                self.write_shape(shape);
-
-                if let Some(completion_span) = arg_src
-                    .and_then(|a| a.types.first())
-                    .and_then(|t| t.completion)
-                {
-                    self.write("@");
-                    self.write_bytes(&self.source[completion_span.start..completion_span.end]);
-                } else {
-                    self.write_custom_completion(&flag.completion);
-                }
+                self.write_param_type(shape, &flag.completion, arg_src, true);
             }
 
             let source_default = arg_src.and_then(|a| a.default_values.first());
@@ -1501,20 +1464,7 @@ impl<'a> Formatter<'a> {
                 }
             });
 
-            if rest.shape != SyntaxShape::Any {
-                self.write(": ");
-                self.write_shape(&rest.shape);
-
-                if let Some(completion_span) = arg_src
-                    .and_then(|a| a.types.first())
-                    .and_then(|t| t.completion)
-                {
-                    self.write("@");
-                    self.write_bytes(&self.source[completion_span.start..completion_span.end]);
-                } else {
-                    self.write_custom_completion(&rest.completion);
-                }
-            }
+            self.write_param_type(&rest.shape, &rest.completion, arg_src, false);
         }
 
         if has_multiline {
@@ -1524,23 +1474,155 @@ impl<'a> Formatter<'a> {
         }
         self.write("]");
 
-        // Input/output type annotations
-        if !sig.input_output_types.is_empty() {
-            self.write(": ");
-            for (i, (input, output)) in sig.input_output_types.iter().enumerate() {
-                if i > 0 {
-                    self.write(", ");
-                }
-                self.write(&input.to_string());
-                self.write(" -> ");
-                self.write(&output.to_string());
+        self.write_io_types(sig_span);
+    }
+
+    /// Write a parameter's `: type@completer`.
+    ///
+    /// The type comes from the source when it has one, because `shape` no longer
+    /// has the names of type aliases (issue #251).
+    fn write_param_type(
+        &mut self,
+        shape: &SyntaxShape,
+        completion: &Option<Completion>,
+        arg_src: Option<&ArgFromSource>,
+        is_flag: bool,
+    ) {
+        let source_type = arg_src.and_then(|arg| arg.types.first());
+        let written_shape = source_type.map(|source_type| self.written_shape(source_type.name));
+        let shape = written_shape.as_ref().unwrap_or(shape);
+
+        // `any` says nothing on a positional parameter, but a flag without a type is a switch.
+        if *shape == SyntaxShape::Any && !is_flag {
+            return;
+        }
+
+        self.write(": ");
+        self.write_shape(shape);
+
+        if let Some(completion_span) = source_type.and_then(|source_type| source_type.completion) {
+            self.write("@");
+            self.write_bytes(&self.source[completion_span.start..completion_span.end]);
+        } else {
+            self.write_custom_completion(completion);
+        }
+    }
+
+    /// Read the type written at `span` without resolving the names in it.
+    ///
+    /// The parser replaces a type alias with the type it stands for, and a name it
+    /// doesn't know with `any`. Here each name becomes a [`SyntaxShape::Custom`], which
+    /// prints as written. `list`, `oneof`, `record` and `table` keep their structure, so
+    /// [`render_shape`] spaces them the same way as a resolved type.
+    fn written_shape(&self, span: Span) -> SyntaxShape {
+        let written = &self.source[span.start..span.end];
+        let (name, params) = match written.iter().position(|&byte| byte == b'<') {
+            Some(open) if written.ends_with(b">") => (
+                &written[..open],
+                Span::new(span.start + open + 1, span.end - 1),
+            ),
+            _ => (written, Span::new(span.end, span.end)),
+        };
+        let verbatim = || SyntaxShape::Custom(String::from_utf8_lossy(written).into());
+        // The same call the parser makes, so a nested `<...>` is one token.
+        let (tokens, error) = nu_parser::lex_signature(
+            &self.source[params.start..params.end],
+            params.start,
+            b"\n\r",
+            b":,",
+            true,
+        );
+        let is_item = |token: &nu_parser::Token| token.contents == nu_parser::TokenContents::Item;
+        if error.is_some() || !tokens.iter().all(is_item) {
+            return verbatim();
+        }
+        let types: Vec<Span> = tokens
+            .iter()
+            .map(|token| token.span)
+            .filter(|span| self.source[span.start] != b',')
+            .collect();
+
+        match (name, types.as_slice()) {
+            (b"any", _) if written == name => SyntaxShape::Any,
+            (b"list", []) => SyntaxShape::List(Box::new(SyntaxShape::Any)),
+            (b"list", [item]) => SyntaxShape::List(Box::new(self.written_shape(*item))),
+            (b"oneof", types) => {
+                SyntaxShape::OneOf(types.iter().map(|span| self.written_shape(*span)).collect())
             }
+            (b"record", _) => SyntaxShape::Record(self.written_columns(&tokens)),
+            (b"table", _) => SyntaxShape::Table(self.written_columns(&tokens)),
+            _ => verbatim(),
+        }
+    }
+
+    /// Read the columns of a `record<...>` or `table<...>` from the tokens between `<` and `>`.
+    /// A column without a type is `any`.
+    fn written_columns(&self, tokens: &[nu_parser::Token]) -> CollectionColumns<SyntaxShape> {
+        let text = |token: &nu_parser::Token| &self.source[token.span.start..token.span.end];
+        let mut columns = Vec::new();
+        let mut tokens = tokens.iter().peekable();
+        while let Some(key) = tokens.next() {
+            if text(key) == b"," {
+                continue;
+            }
+            let (name, _) = nu_parser::unescape_unquote_string(text(key), key.span);
+            let shape = tokens
+                .next_if(|token| text(token) == b":")
+                .and_then(|_| tokens.next_if(|token| text(token) != b","))
+                .map_or(SyntaxShape::Any, |token| self.written_shape(token.span));
+            columns.push((name, shape));
+        }
+        columns.into()
+    }
+
+    /// Write the `: input -> output` pairs that follow the parameters in `sig_span`.
+    ///
+    /// They are lexed the way `nu_parser::parse_signatures::parse_input_output_types` does.
+    /// Anything other than complete pairs is an error in Nu and stays as written.
+    fn write_io_types(&mut self, sig_span: Span) {
+        let source = self.source;
+        let params_end = self.signature_params_span(sig_span).end;
+        // A `:` with nothing after it gives the signature a span that ends at 0.
+        let after_params = source.get(params_end..sig_span.end).unwrap_or_default();
+        let io_types = after_params.trim_ascii_start();
+        let io_types = io_types
+            .strip_prefix(b":")
+            .unwrap_or(io_types)
+            .trim_ascii_start();
+        let (io_types, end) = io_types
+            .strip_prefix(b"[")
+            .and_then(|inner| inner.strip_suffix(b"]"))
+            .map_or((io_types, sig_span.end), |inner| (inner, sig_span.end - 1));
+
+        let (tokens, _) =
+            nu_parser::lex_signature(io_types, end - io_types.len(), b"\n\r,", &[], true);
+        let (pairs, incomplete) = tokens.as_chunks::<3>();
+        let is_arrow =
+            |token: &nu_parser::Token| &source[token.span.start..token.span.end] == b"->";
+        let only_pairs = incomplete.is_empty()
+            && pairs.iter().all(|[input, arrow, output]| {
+                !is_arrow(input) && is_arrow(arrow) && !is_arrow(output)
+            });
+        if !only_pairs {
+            self.write_bytes(after_params);
+            return;
+        }
+
+        for (i, [input, _arrow, output]) in pairs.iter().enumerate() {
+            self.write(if i == 0 { ": " } else { ", " });
+            self.write_shape(&self.written_shape(input.span));
+            self.write(" -> ");
+            self.write_shape(&self.written_shape(output.span));
         }
     }
 
     /// Keep simple required-positional signatures inline when they fit the
     /// configured line length.
-    fn should_keep_simple_signature_inline(&self, sig: &Signature) -> bool {
+    fn should_keep_simple_signature_inline(
+        &self,
+        sig: &Signature,
+        args_from_source: &[ArgFromSource],
+    ) -> bool {
         if sig.required_positional.is_empty()
             || !sig.optional_positional.is_empty()
             || sig.rest_positional.is_some()
@@ -1550,10 +1632,13 @@ impl<'a> Formatter<'a> {
             return false;
         }
 
-        if sig
-            .required_positional
+        if args_from_source
             .iter()
-            .any(|param| param.shape != SyntaxShape::Any || param.completion.is_some())
+            .flat_map(|arg| &arg.types)
+            .any(|written| {
+                written.completion.is_some()
+                    || &self.source[written.name.start..written.name.end] != b"any"
+            })
         {
             return false;
         }
@@ -1569,21 +1654,32 @@ impl<'a> Formatter<'a> {
         inline_len + (self.config.indent * self.indent_level) <= self.config.line_length
     }
 
-    pub fn signature_args_from_source(&self, sig_span: Span) -> Vec<ArgFromSource> {
-        if sig_span.end <= sig_span.start || sig_span.end > self.source.len() {
-            return vec![];
-        }
-
-        let body = &self.source[sig_span.start..sig_span.end];
-        // With input/output types the parser extends the signature span over
-        // `: in -> out`, so take only the leading `[...]` token, the same way
-        // `parse_full_signature` does (issue #236).
+    /// The `[...]` part of a signature.
+    ///
+    /// With input/output types the parser extends the signature span over
+    /// `: in -> out`, so take only the leading `[...]` token, the same way
+    /// `parse_full_signature` does (issue #236). A `:` with nothing after it gives
+    /// the signature a span that ends at 0, so look past it then.
+    fn signature_params_span(&self, sig_span: Span) -> Span {
+        let source_end = self.source.len();
+        let end = if (sig_span.start + 1..=source_end).contains(&sig_span.end) {
+            sig_span.end
+        } else {
+            source_end
+        };
+        let body = &self.source[sig_span.start..end];
         let (tokens, _) = nu_parser::lex(body, sig_span.start, &[], &[], true);
-        let params_span = tokens.first().map_or(sig_span, |token| token.span);
-        let mut params = &self.source[params_span.start..params_span.end];
+        let mut params_span = tokens.first().map_or(sig_span, |token| token.span);
+        let params = &self.source[params_span.start..params_span.end];
         if params.len() > 1 && params.ends_with(b":") {
-            params = &params[..params.len() - 1];
+            params_span.end -= 1;
         }
+        params_span
+    }
+
+    pub fn signature_args_from_source(&self, sig_span: Span) -> Vec<ArgFromSource> {
+        let params_span = self.signature_params_span(sig_span);
+        let params = &self.source[params_span.start..params_span.end];
 
         // Strip surrounding `[` `]` (or `(` `)`) if present.
         let is_delimited = params.len() >= 2
@@ -1694,7 +1790,6 @@ pub struct ArgFromSource {
     default_values: Vec<Span>,
 }
 
-#[allow(dead_code)]
 pub struct TypeFromSource {
     name: Span,
     completion: Option<Span>,

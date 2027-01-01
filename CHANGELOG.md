@@ -6,10 +6,14 @@ All notable changes to nufmt are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.1.7] - 2027-01-01
+
 ### Added
 
 - Formatting for unary minus expressions such as `-$x` and `-(expr)`
   ([#257](https://github.com/nushell/nufmt/pull/257)).
+- README instructions for running nufmt as a local pre-commit hook
+  ([#263](https://github.com/nushell/nufmt/pull/263)).
 
 ### Changed
 
@@ -21,6 +25,15 @@ All notable changes to nufmt are listed here. The format follows
   automatically when available ([#258](https://github.com/nushell/nufmt/pull/258)).
 - Formatted output now ends with exactly one newline.
   Extra final newlines will be removed ([#262](https://github.com/nushell/nufmt/pull/262)).
+- The README explains how nufmt spaces statements when `margin` is left out, and its sample
+  config no longer sets `margin` ([#266](https://github.com/nushell/nufmt/pull/266)).
+- The Nix flake moved to nixos-26.11 ([#267](https://github.com/nushell/nufmt/pull/267)).
+  `nix flake check` now builds and tests the package
+  ([#275](https://github.com/nushell/nufmt/pull/275)).
+- `dist` 0.34.0 builds the release binaries and installers
+  ([#259](https://github.com/nushell/nufmt/pull/259)).
+- The integration tests find the nufmt binary through `CARGO_BIN_EXE_nufmt`, so packagers no
+  longer need to patch its path ([#273](https://github.com/nushell/nufmt/pull/273)).
 
 ### Fixed
 
@@ -39,6 +52,12 @@ All notable changes to nufmt are listed here. The format follows
   Before, a declaration written on one line that expanded, such as `const b = { k: [x y] }`,
   or one written across lines that collapsed, such as `let b = [\n]`, changed again on the
   second pass ([#254](https://github.com/nushell/nufmt/pull/254)).
+- Type names in a `def` signature are kept. nufmt used to remove or expand a type alias, as in
+  `[p: Point]` or `: list<Point> -> Point`, and it dropped names it couldn't resolve, such as a
+  type imported from another file. In input/output types it also turned `path` and `directory`
+  into `string`, and removed the quotes from `record<"a b": int>`. An incomplete annotation,
+  such as `[x] -> any`, now stays as written
+  ([#276](https://github.com/nushell/nufmt/pull/276), fixes #251).
 
 ## [0.1.6] - 2026-10-21
 
