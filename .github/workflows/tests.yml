@@ -58,6 +58,4 @@ jobs:
       - uses: cachix/install-nix-action@v32
         with:
           github_access_token: ${{ secrets.GITHUB_TOKEN }}
-      - run: |
-          nix build .#nufmt
-          nix flake check --accept-flake-config
+      - run: nix flake check
