@@ -68,6 +68,47 @@ fn assert_no_parser_error_noise(output: &std::process::Output) {
 }
 
 #[test]
+fn project_config_discovery() {
+    let dir = tempdir().unwrap();
+    let root = dir.path().join("project");
+    let nested = root.join("src");
+    fs::create_dir_all(&nested).unwrap();
+    fs::create_dir(root.join(".config")).unwrap();
+    fs::write(root.join(".config/nufmt.nuon"), "{unknown: 1}").unwrap();
+
+    let run = |cwd: &std::path::Path, args: &[&str]| {
+        Command::new(get_test_binary())
+            .current_dir(cwd)
+            .env("HOME", dir.path())
+            .env("USERPROFILE", dir.path())
+            .args(args)
+            .arg("--stdin")
+            .output()
+            .unwrap()
+            .status
+            .code()
+    };
+
+    fs::create_dir(dir.path().join(".config")).unwrap();
+    fs::write(dir.path().join(".config/nufmt.nuon"), "{unknown: 1}").unwrap();
+    assert_eq!(run(dir.path(), &[]), Some(0));
+    assert_eq!(run(&root, &[]), Some(2));
+    assert_eq!(run(&nested, &[]), Some(0));
+    fs::create_dir(root.join(".git")).unwrap();
+    assert_eq!(run(&nested, &[]), Some(2));
+
+    fs::write(root.join("explicit.nuon"), "{}").unwrap();
+    assert_eq!(run(&nested, &["--config", "../explicit.nuon"]), Some(0));
+    fs::write(root.join("nufmt.nuon"), "{}").unwrap();
+    assert_eq!(run(&nested, &[]), Some(0));
+
+    fs::remove_file(root.join("nufmt.nuon")).unwrap();
+    fs::remove_file(root.join(".config/nufmt.nuon")).unwrap();
+    fs::write(dir.path().join("nufmt.nuon"), "{unknown: 1}").unwrap();
+    assert_eq!(run(&nested, &[]), Some(2));
+}
+
+#[test]
 fn failure_with_invalid_config() {
     let dir = tempdir().unwrap();
     let config_file = dir.path().join("nufmt.nuon");
