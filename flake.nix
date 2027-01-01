@@ -24,7 +24,17 @@
           nufmt = pkgs.rustPlatform.buildRustPackage {
             pname = cargoPackage.name;
             inherit (cargoPackage) version;
-            src = ./.;
+            src = lib.fileset.toSource {
+              root = ./.;
+              fileset = lib.fileset.unions [
+                ./Cargo.toml
+                ./Cargo.lock
+                ./README.md
+                ./src
+                ./tests
+                ./benches
+              ];
+            };
             cargoLock.lockFile = ./Cargo.lock;
 
             meta = {
@@ -40,6 +50,10 @@
           default = nufmt;
         }
       );
+
+      checks = lib.mapAttrs (_: packages: {
+        inherit (packages) nufmt;
+      }) self.packages;
 
       devShells = forEachSystem (pkgs: {
         default = pkgs.mkShell {
