@@ -619,6 +619,13 @@ impl<'a> Formatter<'a> {
             self.write_comments_before(pattern.span.start);
             self.write_indent();
             self.write_bytes(lhs);
+            // Only the bytes come back from the probe. Account for the
+            // comments it copied before formatting the body or the next arm.
+            let lhs_end = pattern
+                .guard
+                .as_ref()
+                .map_or(pattern.span.end, |guard| guard.span.end);
+            self.mark_comments_written_in_span(pattern.span.start, lhs_end);
 
             if should_align {
                 let spaces = max_lhs_len.saturating_sub(lhs.len()) + 1;
@@ -713,8 +720,13 @@ impl<'a> Formatter<'a> {
             probe.last_pos = pattern.span.start;
             probe.format_match_pattern_for_arm(pattern, rhs);
             if let Some(guard) = &pattern.guard {
-                probe.write(" if ");
-                probe.format_expression(guard);
+                // Include the `if` keyword, which can itself follow a comment.
+                if probe.has_comments_in_span(pattern.span.end, guard.span.end) {
+                    probe.write_span(Span::new(pattern.span.end, guard.span.end));
+                } else {
+                    probe.write(" if ");
+                    probe.format_expression(guard);
+                }
             }
         })
     }
@@ -784,6 +796,13 @@ impl<'a> Formatter<'a> {
     }
 
     fn format_match_pattern_for_arm(&mut self, pattern: &MatchPattern, rhs: &Expression) {
+        // The pattern AST has no comments. Keep them with their fields
+        // instead of letting a parenthesized guard pick them up.
+        if self.has_comments_in_span(pattern.span.start, pattern.span.end) {
+            self.write_span(pattern.span);
+            return;
+        }
+
         // Nushell 0.116 parses a literal pattern into a value.
         if let Pattern::Value(Value::String { .. }) = &pattern.pattern
             && self.should_unquote_identifier_safe_match_pattern(pattern.span, rhs)

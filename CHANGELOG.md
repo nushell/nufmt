@@ -6,6 +6,11 @@ All notable changes to nufmt are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Comments inside `match` patterns and guards stay in place. Formatting the same file
+  again no longer duplicates them ([#277](https://github.com/nushell/nufmt/issues/277)).
+
 ## [0.1.7] - 2027-01-01
 
 ### Added
