@@ -16,3 +16,8 @@ match [1 2] {
     $b] => $a # after the arm
     _ => 0
 }
+match 1 {
+    $a # before if
+    if $a > 0 => 1
+    _ => 0
+}

@@ -720,11 +720,15 @@ impl<'a> Formatter<'a> {
             probe.last_pos = pattern.span.start;
             probe.format_match_pattern_for_arm(pattern, rhs);
             if let Some(guard) = &pattern.guard {
-                // Include the `if` keyword, which can itself follow a comment.
-                if probe.has_comments_in_span(pattern.span.end, guard.span.end) {
-                    probe.write_span(Span::new(pattern.span.end, guard.span.end));
+                // A comment can also sit next to the `if` keyword.
+                if probe.has_comments_in_span(pattern.span.end, guard.span.start) {
+                    probe.write_span(Span::new(pattern.span.end, guard.span.start));
                 } else {
                     probe.write(" if ");
+                }
+                if probe.has_comments_in_span(guard.span.start, guard.span.end) {
+                    probe.write_span(guard.span);
+                } else {
                     probe.format_expression(guard);
                 }
             }
