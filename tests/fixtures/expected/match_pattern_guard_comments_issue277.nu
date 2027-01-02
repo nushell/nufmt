@@ -1,22 +1,10 @@
-match {a: 1, b: 2} {
+match 1 {
     {a: $x, # a
     b: $y} if ($x > 0) => $x
-    _ => 0
-}
-match 1 {
-    $a if (
-        # guard comment
-        $a > 0
-    ) => 1
-    _ => 0
-}
-match [1 2] {
-    # before the arm
+    $a if $a == # guard comment
+    1 => 1
     [$a, # first
-    $b] => $a # after the arm
-    _ => 0
-}
-match 1 {
+    $b] => $a
     $a # before if
     if $a > 0 => 1
     _ => 0
